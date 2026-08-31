@@ -1,0 +1,40 @@
+/**
+ * Sass-lite placeholders — shared declaration sets for `@extend`.
+ *
+ * Requires `config.dev.styles.transforms.sassLite = true`. Injected into every
+ * compiled stylesheet as part of `virtual:sass-lite.css` — do not @import it.
+ *
+ * Usage:
+ *   .post-card { @extend %card-surface; }
+ *   .widget    { @extend %card-surface; }
+ *
+ * Every rule that extends a placeholder is merged into ONE grouped selector, so
+ * the declarations are emitted only once. Placeholders that nobody extends emit
+ * nothing.
+ *
+ * v1 limitations: `@extend` only works at the top level (not inside @media), and
+ * only targets a placeholder or a single-class rule.
+ *
+ * @link .ai/skills/styles/SKILL.md
+ */
+
+/* Card-like raised surface. */
+@placeholder card-surface {
+	border-radius: var(--radius-base, 0.5rem);
+	background: var(--content-background-color, #fff);
+	box-shadow: var(--shadow-1, 0 1px 3px rgb(0 0 0 / 12%));
+}
+
+/* Visually hidden but available to assistive tech. */
+@placeholder visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

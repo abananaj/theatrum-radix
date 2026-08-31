@@ -29,7 +29,22 @@
 		"at-rule-no-unknown": [
 			true,
 			{
-				"ignoreAtRules": ["media", "custom-media"]
+				"ignoreAtRules": [
+					"media",
+					"custom-media",
+					"mixin",
+					"include",
+					"placeholder",
+					"extend"
+				]
+			}
+		],
+		"at-rule-empty-line-before": [
+			"always",
+			{
+				"except": ["blockless-after-blockless"],
+				"ignore": ["after-comment"],
+				"ignoreAtRules": ["mixin", "include", "placeholder", "extend"]
 			}
 		]
 	},

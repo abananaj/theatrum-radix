@@ -84,8 +84,8 @@ To manage the cognitive overhead of WP Rig's distributed CSS architecture, follo
 5.  **Refactoring**: Once final, distribute the styles from the temporary file into the appropriate existing partials (e.g., `_header.css`, `_navigation.css`, etc.) or create a permanent new partial if justified.
 6.  **Cleanup**: Delete the temporary file and remove its `@import` statement.
 
-## PostCSS & Custom Media Queries
-WP Rig uses **PostCSS**, not Sass. We use CSS Custom Properties (`var(--variable)`) and Custom Media Queries (`@media (--query-name)`). **Never write hardcoded pixel media queries like `@media (min-width: 768px)`.**
+## Lightning CSS & Custom Media Queries
+WP Rig compiles CSS with **Lightning CSS** (`build-css.js`), not Sass or PostCSS. We use CSS Custom Properties (`var(--variable)`) and Custom Media Queries (`@media (--query-name)`). **Never write hardcoded pixel media queries like `@media (min-width: 768px)`.**
 
 Available Custom Media Queries (defined in `_custom-media.css`):
 - `@media (--narrow-menu-query)`: max-width 37.5em
@@ -123,9 +123,58 @@ body .site-header .main-navigation ul li a {
 }
 ```
 
+## Sass-lite: `@mixin` / `@include` / `@placeholder` / `@extend`
+
+Opt-in. Enabled here via `config/config.json` → `dev.styles.transforms.sassLite: true`.
+Implemented as a Lightning CSS AST transform in `scripts/lib/css-sass-lite.js` (wired
+into `build-css.js`). Definitions live in `assets/css/src/_mixins.css` and
+`assets/css/src/_placeholders.css`, which the build injects into **every** compiled
+file (theme, editor and blocks) as `virtual:sass-lite.css` — never `@import` them.
+
+```css
+/* define (in _mixins.css / _placeholders.css) */
+@mixin focus-ring {
+	outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, currentcolor);
+}
+@placeholder card-surface {
+	border-radius: var(--radius-base, 0.5rem);
+	background: var(--content-background-color, #fff);
+}
+
+/* use (anywhere) */
+.card {
+	@extend %card-surface;         /* grouped — declarations emitted once */
+	@include focus-ring;           /* mixin body spliced in here */
+}
+.panel { @extend %card-surface; } /* .card and .panel share one grouped rule */
+```
+
+- **Parameters** are CSS custom properties. Set them on the calling rule; read them in
+  the mixin body with `var(--name, fallback)` — the fallback is the default.
+- **`@include`** splices the mixin body (declarations, nested rules, `@media`) at that
+  point. `&` resolves against the call site. Nested `@include` inside a `@mixin` is
+  supported; recursion is cycle-checked.
+- **`@extend %name`** (or bare `@extend name`) merges every extending rule into one
+  grouped selector, so shared declarations are written once and keep the placeholder's
+  cascade position. An `@placeholder` nobody extends emits nothing.
+- **Define before use.** Order is enforced by the injected `virtual:sass-lite.css`
+  coming first; the collect pass also makes `@mixin` order-independent within a file.
+
+### v1 limitations
+- `@extend .real-class` is **not supported** (throws) — define an `@placeholder` and
+  `@extend %that` instead. This mirrors Sass best practice and avoids brittle selector
+  surgery.
+- `@extend` targets one placeholder at a time — no comma lists, no compound/descendant
+  targets.
+- `@extend` inside `@media` / `@supports` is not special-cased; keep `@extend` at the
+  top level of a rule.
+- Turning the flag on roughly doubles CSS build time (a collect pass + an apply pass).
+- Source maps for spliced mixin bodies point at the `@include` site.
+
 ## Conventions
 
 - **CSS partials**: Source files in `assets/css/src/` should be prefixed with an underscore (e.g., `_header.css`) unless they are intended to be enqueued as standalone files (like `content.css`).
+- **Sass-lite mixins/placeholders**: add new ones to `assets/css/src/_mixins.css` / `_placeholders.css`; give every mixin parameter a `var(--x, fallback)` default; prefer `%placeholder` + `@extend` for shared declaration sets and `@mixin` + `@include` for parameterised chunks.
 - **Conditional styles**: Use `inc/Styles/Component.php` and the `wp_rig_css_files` filter to load styles only on pages that need them. For blocks, leverage enqueue_block_style() to load styles for specific blocks.
 - **CSS variables**: Use CSS variables for theme colors, spacing, and other design tokens. Define them in `assets/css/src/_custom-properties.css` and use them throughout the theme. For block-based or universal themes, these should be defined in theme.json.
 - **Media queries**: Use custom media queries to manage our responsive breakpoints and always reference these instead of statically writing media query values. Define them in `assets/css/src/_custom-media.css`. Our CSS build process adds these media queries to all CSS files.

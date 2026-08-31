@@ -8,6 +8,7 @@ import {
 	processThemeUrls,
 	insertAfterTopImports,
 	ensureVirtualImportInserted,
+	ensureNamedImportInserted,
 } from '../../build-css.js';
 
 test( 'processThemeUrls replaces ~theme/ with absolute theme path', () => {
@@ -50,5 +51,15 @@ test( 'ensureVirtualImportInserted is idempotent', () => {
 	const first = ensureVirtualImportInserted( css );
 	const second = ensureVirtualImportInserted( first );
 	expect( first ).toContain( '@import "virtual:preload.css"' );
+	expect( second ).toBe( first );
+} );
+
+test( 'ensureNamedImportInserted adds a given virtual id once, after top imports', () => {
+	const css = '@import "a.css";\n.test { color: blue; }';
+	const first = ensureNamedImportInserted( css, 'virtual:sass-lite.css' );
+	const second = ensureNamedImportInserted( first, 'virtual:sass-lite.css' );
+	expect( first ).toBe(
+		'@import "a.css";\n@import "virtual:sass-lite.css";\n.test { color: blue; }'
+	);
 	expect( second ).toBe( first );
 } );

@@ -1,0 +1,46 @@
+/**
+ * Sass-lite mixins.
+ *
+ * Requires `config.dev.styles.transforms.sassLite = true`. This file is injected
+ * into every compiled stylesheet (theme, editor and blocks) as
+ * `virtual:sass-lite.css`, so these mixins are always in scope — do not @import
+ * it anywhere.
+ *
+ * Usage:
+ *   .thing { @include button-reset; }
+ *
+ * Parameters are passed as CSS custom properties; give every one a `var()`
+ * fallback so the mixin also works with no arguments:
+ *   .thing { --focus-ring-color: var(--color-primary); @include focus-ring; }
+ *
+ * @link .ai/skills/styles/SKILL.md
+ */
+
+/* Strip native button / input chrome. */
+@mixin button-reset {
+	appearance: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	line-height: inherit;
+	text-align: inherit;
+	cursor: pointer;
+}
+
+/* Accessible focus indicator. Params: --focus-ring-color, --focus-ring-width, --focus-ring-offset. */
+@mixin focus-ring {
+	outline: var(--focus-ring-width, 2px) solid
+		var(--focus-ring-color, currentcolor);
+	outline-offset: var(--focus-ring-offset, 2px);
+}
+
+/* Constrain to the theme content width and centre. Param: --flow-max. */
+@mixin content-container {
+	width: 100%;
+	max-width: var(--flow-max, var(--content-width, 45rem));
+	margin-inline: auto;
+	padding-inline: var(--spacing-base, 1rem);
+}

@@ -13,6 +13,7 @@ import { bundleAsync, browserslistToTargets } from 'lightningcss';
 import themeConfig from './config/themeConfig.js'; // merged WP Rig config (default -> config -> local)
 import { paths } from './scripts/lib/constants.js';
 import { replaceInlineCSS } from './scripts/lib/utils.js';
+import { bundleAsyncWithSassLite } from './scripts/lib/css-sass-lite.js';
 
 // Determine if running in development mode
 const isDev = process.argv.includes( '--dev' );
@@ -88,6 +89,52 @@ const PRELOAD_SNIPPET = loadPreloadSnippet();
 const VIRTUAL_ID = 'virtual:preload.css';
 
 /**
+ * Sass-lite (`@mixin` / `@include` / `@placeholder` / `@extend`) support.
+ *
+ * Opt-in via `config.dev.styles.transforms.sassLite`. When enabled the mixin and
+ * placeholder definition files are concatenated into a second virtual module that
+ * is injected into every compiled file (theme, editor AND blocks) so the
+ * definitions are always in scope, and each file is bundled through the two-pass
+ * `bundleAsyncWithSassLite` instead of `bundleAsync`.
+ */
+const sassLiteConfig = themeConfig?.dev?.styles?.transforms ?? {};
+const sassLiteEnabled = sassLiteConfig.sassLite === true;
+const sassLiteDefsRel =
+	Array.isArray( sassLiteConfig.definitions ) &&
+	sassLiteConfig.definitions.length
+		? sassLiteConfig.definitions
+		: [ '_mixins.css', '_placeholders.css' ];
+
+const VIRTUAL_DEFS_ID = 'virtual:sass-lite.css';
+
+/**
+ * Concatenate the sass-lite definition files into a single virtual snippet.
+ * Missing files are skipped (they are optional).
+ *
+ * @return {string} Concatenated definitions, or '' when the feature is off.
+ */
+function loadSassLiteDefs() {
+	if ( ! sassLiteEnabled ) {
+		return '';
+	}
+	let buf = '';
+	for ( const rel of sassLiteDefsRel ) {
+		try {
+			buf +=
+				readFileSync(
+					path.resolve( paths.styles.srcDir, rel ),
+					'utf8'
+				) + '\n';
+		} catch {
+			// optional file – ignore
+		}
+	}
+	return buf;
+}
+
+const SASS_LITE_DEFS_SNIPPET = loadSassLiteDefs();
+
+/**
  * Process CSS content to replace theme URLs with actual paths.
  *
  * Handles both url('~theme/path') and var(--theme-assets-path)/path and converts
@@ -146,19 +193,31 @@ export function insertAfterTopImports( css, snippet ) {
 }
 
 /**
- * Ensure a single virtual import is present after the top-level imports (idempotent).
+ * Ensure a single named virtual import is present after the top-level imports
+ * (idempotent).
+ *
+ * @param {string} css - CSS content
+ * @param {string} id  - Virtual module id to import
+ * @return {string} - CSS with the import ensured
+ */
+export function ensureNamedImportInserted( css, id ) {
+	if (
+		css.includes( `@import "${ id }"` ) ||
+		css.includes( `@import '${ id }'` )
+	) {
+		return css;
+	}
+	return insertAfterTopImports( css, `@import "${ id }";\n` );
+}
+
+/**
+ * Ensure the preload virtual import is present (idempotent).
  *
  * @param {string} css - CSS content
  * @return {string} - CSS with virtual import ensured
  */
 export function ensureVirtualImportInserted( css ) {
-	if (
-		css.includes( `@import "${ VIRTUAL_ID }"` ) ||
-		css.includes( `@import '${ VIRTUAL_ID }'` )
-	) {
-		return css;
-	}
-	return insertAfterTopImports( css, `@import "${ VIRTUAL_ID }";\n` );
+	return ensureNamedImportInserted( css, VIRTUAL_ID );
 }
 
 /**
@@ -240,7 +299,7 @@ const processCSSFile = async ( filePath, outputPath, injectPreload = true ) => {
 	} );
 	const targets = browserslistToTargets( browsers );
 
-	const result = await bundleAsync( {
+	const bundleOptions = {
 		filename: entryAbs,
 		minify: ! isDev,
 		sourceMap: isDev,
@@ -253,6 +312,10 @@ const processCSSFile = async ( filePath, outputPath, injectPreload = true ) => {
 				// Serve the virtual preload file
 				if ( readPath === VIRTUAL_ID ) {
 					return PRELOAD_SNIPPET || '';
+				}
+				// Serve the virtual sass-lite definitions module
+				if ( readPath === VIRTUAL_DEFS_ID ) {
+					return SASS_LITE_DEFS_SNIPPET || '';
 				}
 
 				// Read original file content
@@ -270,17 +333,30 @@ const processCSSFile = async ( filePath, outputPath, injectPreload = true ) => {
 					css = ensureVirtualImportInserted( css );
 				}
 
+				// Inject the sass-lite definitions import for every compiled file
+				// (theme, editor AND blocks) so @mixin/@placeholder are in scope.
+				if ( sassLiteEnabled && SASS_LITE_DEFS_SNIPPET ) {
+					css = ensureNamedImportInserted( css, VIRTUAL_DEFS_ID );
+				}
+
 				return css;
 			},
 			resolve( specifier, from ) {
-				// Keep the virtual id as-is; resolve real paths relative to importer
-				if ( specifier === VIRTUAL_ID ) {
-					return VIRTUAL_ID;
+				// Keep the virtual ids as-is; resolve real paths relative to importer
+				if (
+					specifier === VIRTUAL_ID ||
+					specifier === VIRTUAL_DEFS_ID
+				) {
+					return specifier;
 				}
 				return path.resolve( path.dirname( from ), specifier );
 			},
 		},
-	} );
+	};
+
+	const result = sassLiteEnabled
+		? await bundleAsyncWithSassLite( bundleOptions )
+		: await bundleAsync( bundleOptions );
 
 	if ( isDev && result.map ) {
 		try {

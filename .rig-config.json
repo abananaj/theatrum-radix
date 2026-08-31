@@ -152,8 +152,8 @@
   "buildSystem": {
     "cssProcessor": {
       "file": "build-css.js",
-      "tool": "postcss",
-      "features": ["custom-media-queries", "custom-properties", "nesting-rules", "autoprefixer"]
+      "tool": "lightningcss",
+      "features": ["custom-media-queries", "custom-properties", "nesting-rules", "vendor-prefixing", "sass-lite-mixins", "sass-lite-extend"]
     },
     "jsProcessor": {
       "file": "build-js.js",

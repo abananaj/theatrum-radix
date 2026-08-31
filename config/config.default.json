@@ -40,6 +40,13 @@
       "preload": [
         "_custom-media.css"
       ],
+      "transforms": {
+        "sassLite": false,
+        "definitions": [
+          "_mixins.css",
+          "_placeholders.css"
+        ]
+      },
       "features": {
         "mobile-nav-type": "modern"
       }

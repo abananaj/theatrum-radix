@@ -1,14 +1,13 @@
 {
   "theme": {
-    "PHPNamespace": "WP_Rig\\WP_Rig",
-    "slug": "wp-rig",
-    "name": "WP Rig",
-    "theme_uri": "https://github.com/wprig/wprig/",
-    "author": "The WP Rig Contributors",
-    "author_uri": "https://wprig.io/",
-    "description": "A progressive theme development rig for WordPress.",
+    "PHPNamespace": "Theatrum_Radix\\Theatrum_Radix",
+    "slug": "theatrum-radix",
+    "name": "Theatrum Radix",
+    "theme_uri": "https://github.com/theatrum-radix/theatrum-radix/",
+    "author": "Theatrum Mundi",
+    "author_uri": "https://theatrum-radix.io/",
     "version": "1.0.0",
-    "themeType": "classic",
+    "themeType": "universal",
     "enableBlocks": true
   },
   "performance": {
@@ -25,7 +24,7 @@
     },
     "browserSync": {
       "live": true,
-      "proxyURL": "wprig.test:8888",
+      "proxyURL": "abstract.local",
       "bypassPort": "8181",
       "https": false,
       "keyPath": "",
@@ -40,6 +39,13 @@
       "preload": [
         "_custom-media.css"
       ],
+      "transforms": {
+        "sassLite": true,
+        "definitions": [
+          "_mixins.css",
+          "_placeholders.css"
+        ]
+      },
       "features": {
         "mobile-nav-type": "modern"
       }
